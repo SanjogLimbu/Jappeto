@@ -4,6 +4,8 @@ import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { Download } from "lucide-react"
 import { isFinished } from "@/lib/status"
+import { promptCost, uploadCost } from "@/lib/credits"
+import { useCredits } from "@/components/credits"
 
 //
 
@@ -72,6 +74,7 @@ function formatDate(value: string) {
 //
 
 export default function DashboardClient() {
+    const [credits, setCredits] = useCredits()
     const [loaded, setLoaded] = useState(false)
     const [loadError, setLoadError] = useState("")
 
@@ -91,7 +94,8 @@ export default function DashboardClient() {
 
     const selectedRig = rigs.find((rig) => rig.id === selectedRigId)
     const selectedGeneration = generations.find((generation) => generation.id === selectedGenerationId)
-    const canGenerate = selectedRig !== undefined && prompt.trim().length > 0 && !submitting
+    const canGenerate = selectedRig !== undefined && prompt.trim().length > 0 && !submitting && credits >= promptCost
+    const canUpload = !uploading && credits >= uploadCost
 
     // Joined into a string so the polling effect only restarts when the set changes.
     const pendingIds = generations
@@ -152,10 +156,15 @@ export default function DashboardClient() {
                     { filename: file.name }
                 )
 
+                setCredits((current) => current - uploadCost)
+
                 const stored = await fetch(uploadUrl, { method: "PUT", body: file }).then((response) => response.ok).catch(() => false)
 
                 if (!stored) {
-                    await request(`/api/characters/${character.id}`, { method: "DELETE" }).catch(() => {})
+                    // The server refunds rigs whose file never arrived.
+                    await request(`/api/characters/${character.id}`, { method: "DELETE" })
+                        .then(() => setCredits((current) => current + uploadCost))
+                        .catch(() => {})
                     throw new Error(`Couldn't upload ${file.name}.`)
                 }
 
@@ -183,7 +192,7 @@ export default function DashboardClient() {
         event.preventDefault()
         setDragging(false)
 
-        if (!uploading) {
+        if (canUpload) {
             addRigs(Array.from(event.dataTransfer.files))
         }
     }
@@ -233,6 +242,7 @@ export default function DashboardClient() {
                 loop
             })
 
+            setCredits((current) => current - promptCost)
             setGenerations((current) => [generation, ...current])
             setSelectedGenerationId(generation.id)
             setPrompt("")
@@ -274,11 +284,15 @@ export default function DashboardClient() {
                     onDragLeave={() => setDragging(false)}
                     onDrop={dropRigs}
                 >
-                    <input type="file" accept={rigFormats.join(",")} multiple onChange={uploadRigs} disabled={!!uploading} />
+                    <input type="file" accept={rigFormats.join(",")} multiple onChange={uploadRigs} disabled={!canUpload} />
 
                     <span>{uploading ? `Uploading ${uploading}…` : "Upload a rig"}</span>
 
-                    <span className="hint">Drop or choose an FBX or GLB file up to 50 MB</span>
+                    <span className="hint">
+                        {credits >= uploadCost
+                            ? `Drop or choose an FBX or GLB file up to 50 MB · ${uploadCost} credits`
+                            : `You need ${uploadCost} credits to upload a rig.`}
+                    </span>
                 </label>
 
                 {uploadError && (
@@ -402,7 +416,11 @@ export default function DashboardClient() {
                             {submitting ? "Starting…" : "Generate"}
                         </button>
 
-                        <span className="hint">Generation keeps running if you leave this page.</span>
+                        <span className="hint">
+                            {credits >= promptCost
+                                ? `${promptCost} credits per prompt. Generation keeps running if you leave this page.`
+                                : `You need ${promptCost} credits to generate.`}
+                        </span>
                     </div>
                 </form>
 

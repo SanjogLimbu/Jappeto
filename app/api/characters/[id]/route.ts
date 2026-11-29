@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
-import { DeleteObjectCommand } from "@aws-sdk/client-s3"
+import { DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3"
 import { auth } from "@/auth"
 import { db } from "@/lib/db"
 import { r2, bucket, deleteRigCache } from "@/lib/r2"
+import { uploadCost } from "@/lib/credits"
 
 //
 
@@ -25,10 +26,17 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     }
 
 
+    // A rig whose file never reached storage was a failed upload, so its credits come back.
+    const uploaded = await r2
+        .send(new HeadObjectCommand({ Bucket: bucket, Key: character.fileKey }))
+        .then(() => true)
+        .catch((error) => error?.name !== "NotFound")
+
     // Generations reference the character, so they go with it.
     await db.$transaction([
         db.generation.deleteMany({ where: { characterId: id } }),
-        db.character.delete({ where: { id } })
+        db.character.delete({ where: { id } }),
+        ...(uploaded ? [] : [db.user.update({ where: { id: userId }, data: { credits: { increment: uploadCost } } })])
     ])
 
     await r2.send(new DeleteObjectCommand({ Bucket: bucket, Key: character.fileKey })).catch(() => {})

@@ -6,6 +6,7 @@ import { r2, bucket } from "@/lib/r2"
 import { submitGeneration } from "@/lib/runpod"
 import { generationSelect, withUrls } from "@/lib/generations"
 import { generationSchema } from "@/lib/validation"
+import { promptCost, spendCredits } from "@/lib/credits"
 
 //
 
@@ -71,9 +72,21 @@ export async function POST(request: Request) {
     }
 
 
-    const generation = await db.generation.create({
-        data: { prompt, characterId, userId }
+    const generation = await db.$transaction(async (tx) => {
+        if (!(await spendCredits(tx, userId, promptCost))) {
+            return null
+        }
+
+
+        return tx.generation.create({
+            data: { prompt, characterId, userId }
+        })
     })
+
+    if (!generation) {
+        return NextResponse.json({ error: `Each prompt costs ${promptCost} credits.` }, { status: 402 })
+    }
+
 
     try {
         const job = await submitGeneration(prompt, character.fileKey, loop)
@@ -87,10 +100,17 @@ export async function POST(request: Request) {
         return NextResponse.json(await withUrls(updated), { status: 201 })
     }
     catch {
-        await db.generation.update({
-            where: { id: generation.id },
-            data: { status: "FAILED", error: "Job submission failed" }
-        })
+        // The job never started, so the prompt is refunded.
+        await db.$transaction([
+            db.generation.update({
+                where: { id: generation.id },
+                data: { status: "FAILED", error: "Job submission failed" }
+            }),
+            db.user.update({
+                where: { id: userId },
+                data: { credits: { increment: promptCost } }
+            })
+        ])
 
         return NextResponse.json({ error: "Couldn't start the generation. Try again." }, { status: 502 })
     }

@@ -6,6 +6,7 @@ import { auth } from "@/auth"
 import { db } from "@/lib/db"
 import { r2, bucket } from "@/lib/r2"
 import { uploadSchema } from "@/lib/validation"
+import { spendCredits, uploadCost } from "@/lib/credits"
 
 //
 
@@ -34,10 +35,22 @@ export async function POST(request: Request) {
         { expiresIn: 600 }
     )
 
-    const character = await db.character.create({
-        data: { name: filename, fileKey, userId },
-        select: { id: true, name: true, createdAt: true }
+    const character = await db.$transaction(async (tx) => {
+        if (!(await spendCredits(tx, userId, uploadCost))) {
+            return null
+        }
+
+
+        return tx.character.create({
+            data: { name: filename, fileKey, userId },
+            select: { id: true, name: true, createdAt: true }
+        })
     })
+
+    if (!character) {
+        return NextResponse.json({ error: `Uploading a rig costs ${uploadCost} credits.` }, { status: 402 })
+    }
+
 
     return NextResponse.json({ uploadUrl, character })
 }
