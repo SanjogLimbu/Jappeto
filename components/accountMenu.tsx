@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Coins, LogOut } from "lucide-react"
+import Link from "next/link"
+import { Coins, LogOut, Plus } from "lucide-react"
 import { useCredits } from "@/components/credits"
 import { promptCost, uploadCost } from "@/lib/credits"
 
@@ -43,10 +44,10 @@ export default function AccountMenu({ email, image, logOut }: Props) {
 
     return (
         <div className="header-actions">
-            <span className="credit-balance" title={`${promptCost} credits per prompt, ${uploadCost} per upload`}>
+            <Link href="/credits" className="credit-balance" title={`${promptCost} credits per prompt, ${uploadCost} per upload`}>
                 <Coins size={15} /> {credits}
                 <span className="credit-label"> credits</span>
-            </span>
+            </Link>
 
             <div className="account" ref={menu}>
                 <button
@@ -69,6 +70,10 @@ export default function AccountMenu({ email, image, logOut }: Props) {
                                 {credits} credit{credits === 1 ? "" : "s"} left
                             </p>
                         </div>
+
+                        <Link href="/credits" className="account-item" role="menuitem">
+                            <Plus size={15} /> Buy credits
+                        </Link>
 
                         <form action={logOut}>
                             <button className="account-item" role="menuitem">

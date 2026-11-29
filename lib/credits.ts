@@ -5,6 +5,13 @@ import type { Prisma } from "@prisma/client"
 export const promptCost = 10
 export const uploadCost = 5
 
+// Prices are in US cents, about $0.15 per prompt rounded to whole prompts.
+export const creditPacks = [
+    { id: "starter", name: "Starter", credits: 330, price: 499 },
+    { id: "creator", name: "Creator", credits: 670, price: 999 },
+    { id: "studio", name: "Studio", credits: 1670, price: 2499 }
+]
+
 //
 
 // Only decrements when the balance covers the cost, so concurrent requests can't overdraw it.

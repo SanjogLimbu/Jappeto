@@ -1,5 +1,6 @@
 import Link from "next/link"
 import Brand from "@/components/brand"
+import HeroArt from "@/components/heroArt"
 import { auth, signOut } from "@/auth"
 
 //
@@ -50,17 +51,21 @@ export default async function Home() {
             </header>
 
             <main className="wrap">
-                <section className="hero">
-                    <h1>Animate a 3D character with a single sentence.</h1>
+                <div className="hero-stage">
+                    <HeroArt />
 
-                    <p className="lead">
-                        Jappeto turns a short text prompt into an animation you can edit and export to your usual tools.
-                    </p>
+                    <section className="hero">
+                        <h1>Animate a 3D character with a single sentence.</h1>
 
-                    <Link href={session ? "/dashboard" : "/signup"} className="button">
-                        {session ? "Open dashboard" : "Create an account"}
-                    </Link>
-                </section>
+                        <p className="lead">
+                            Jappeto turns a short text prompt into an animation you can edit and export to your usual tools.
+                        </p>
+
+                        <Link href={session ? "/dashboard" : "/signup"} className="button">
+                            {session ? "Open dashboard" : "Create an account"}
+                        </Link>
+                    </section>
+                </div>
 
                 <section className="steps">
                     <h2>How it works</h2>

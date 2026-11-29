@@ -1,11 +1,12 @@
 :root {
     color-scheme: dark;
-    --bg: #101210;
-    --panel: #171b17;
-    --line: #303630;
-    --text: #f2f5ed;
-    --muted: #a0aa9e;
-    --lime: #c6fa86;
+    --bg: #101014;
+    --panel: #1c1c20;
+    --line: rgba(255, 255, 255, 0.15);
+    --text: #ffffff;
+    --muted: rgba(255, 255, 255, 0.65);
+    --accent: #26bbff;
+    --topbar: #08080a;
     --danger: #ffb5a9;
 }
 
@@ -60,22 +61,35 @@ button:disabled {
 }
 
 :focus-visible {
-    outline: 2px solid var(--lime);
+    outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
 
 .wrap {
-    width: min(1080px, 100% - 48px);
+    width: calc(100% - 64px);
     margin-inline: auto;
 }
 
 /* Header */
 
 .header {
+    position: relative;
+    z-index: 10;
     height: 72px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+}
+
+/* Shadows stretch the bar and its bottom line edge to edge without widening the page. */
+.header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--topbar);
+    box-shadow: 0 0 0 100vmax var(--topbar), 0 1px 0 100vmax var(--line);
+    clip-path: inset(0 -100vmax -1px);
 }
 
 .header-actions {
@@ -106,7 +120,7 @@ button:disabled {
 }
 
 .credit-balance svg {
-    color: var(--lime);
+    color: var(--accent);
 }
 
 .credit-label {
@@ -133,7 +147,7 @@ button:disabled {
 
 .avatar:hover,
 .avatar[aria-expanded="true"] {
-    border-color: var(--lime);
+    border-color: var(--accent);
 }
 
 .avatar img {
@@ -150,6 +164,7 @@ button:disabled {
     width: 240px;
     border: 1px solid var(--line);
     border-radius: 8px;
+    overflow: hidden;
     background: var(--panel);
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.4);
 }
@@ -174,7 +189,6 @@ button:disabled {
     width: 100%;
     padding: 12px 16px;
     border: 0;
-    border-radius: 0 0 8px 8px;
     background: none;
     font-size: 14px;
     text-align: left;
@@ -182,6 +196,15 @@ button:disabled {
 
 .account-item:hover {
     background: var(--bg);
+}
+
+.header-actions a.credit-balance:hover {
+    border-color: var(--accent);
+    text-decoration: none;
+}
+
+.header-actions a.account-item:hover {
+    text-decoration: none;
 }
 
 .brand {
@@ -197,7 +220,7 @@ button:disabled {
 
 .brand svg,
 .brand span {
-    color: var(--lime);
+    color: var(--accent);
 }
 
 .button {
@@ -206,27 +229,27 @@ button:disabled {
     justify-content: center;
     height: 40px;
     padding: 0 16px;
-    border: 1px solid var(--lime);
+    border: 1px solid var(--accent);
     border-radius: 6px;
-    background: var(--lime);
-    color: #16200e;
+    background: var(--accent);
+    color: var(--bg);
     font-size: 15px;
     font-weight: 600;
     text-decoration: none;
 }
 
 .button:hover {
-    background: #dcffb0;
+    background: #5ccbff;
 }
 
 .button.ghost {
     background: transparent;
-    border-color: var(--line);
+    border-color: rgba(255, 255, 255, 0.35);
     color: var(--text);
 }
 
 .button.ghost:hover {
-    border-color: var(--lime);
+    border-color: var(--accent);
 }
 
 /* Home */
@@ -234,6 +257,41 @@ button:disabled {
 .hero {
     max-width: 760px;
     padding: 88px 0 56px;
+}
+
+.hero-stage {
+    position: relative;
+}
+
+.hero {
+    position: relative;
+}
+
+.hero-art {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: min(62%, 980px);
+    height: auto;
+    transform: translateY(-50%);
+    color: var(--accent);
+    pointer-events: none;
+}
+
+.motion-arc {
+    animation: motion-arc 1.4s linear infinite;
+}
+
+@keyframes motion-arc {
+    to {
+        stroke-dashoffset: -28;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .motion-arc {
+        animation: none;
+    }
 }
 
 h1 {
@@ -275,7 +333,7 @@ h2 {
 .index {
     font-family: var(--font-mono), monospace;
     font-size: 13px;
-    color: var(--lime);
+    color: var(--accent);
 }
 
 h3 {
@@ -353,7 +411,7 @@ h3 {
 .field input:focus,
 .field textarea:focus,
 .field select:focus {
-    border-color: var(--lime);
+    border-color: var(--accent);
 }
 
 .checkbox {
@@ -368,7 +426,7 @@ h3 {
 .checkbox input {
     width: 16px;
     height: 16px;
-    accent-color: var(--lime);
+    accent-color: var(--accent);
 }
 
 .checkbox .hint {
@@ -415,7 +473,7 @@ h3 {
 }
 
 .switch a {
-    color: var(--lime);
+    color: var(--accent);
 }
 
 .auth-error {
@@ -463,17 +521,140 @@ h3 {
     font-size: 32px;
 }
 
-.dashboard {
-    display: grid;
-    grid-template-columns: 320px 1fr;
-    align-items: start;
-    gap: 24px;
-    padding-bottom: 64px;
+.notice {
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    font-size: 15px;
 }
 
-.workspace {
+.packs {
     display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 24px;
+}
+
+.pack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pack h2 {
+    margin-bottom: 8px;
+}
+
+.pack-credits {
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.pack .button {
+    margin-top: 20px;
+}
+
+.back-link {
+    display: inline-block;
+    margin: 32px 0 64px;
+    color: var(--muted);
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) 380px;
+    grid-template-areas:
+        "rigs replay create"
+        "rigs replay animations";
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 24px;
+    padding: 24px 0;
+}
+
+/* On larger screens the studio fits the window, and long lists scroll inside their panels. */
+@media (min-width: 1001px) {
+    .dashboard {
+        height: calc(100dvh - 72px);
+        min-height: 560px;
+    }
+
+    .dashboard > .panel {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    /* Pulled into the panel padding so the scrollbar sits near the panel edge. */
+    .rig-list,
+    .animation-list {
+        min-height: 0;
+        margin-right: -18px;
+        padding-right: 10px;
+        overflow-y: auto;
+    }
+
+    .rig-list::-webkit-scrollbar,
+    .animation-list::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .rig-list::-webkit-scrollbar-track,
+    .animation-list::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .rig-list::-webkit-scrollbar-thumb,
+    .animation-list::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.18);
+    }
+
+    .rig-list::-webkit-scrollbar-thumb:hover,
+    .animation-list::-webkit-scrollbar-thumb:hover {
+        background: var(--accent);
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        .rig-list,
+        .animation-list {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+        }
+    }
+
+    .view-replay .replay,
+    .view-replay .viewer {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .view-replay .viewer-stage {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+    }
+}
+
+.view-rigs {
+    grid-area: rigs;
+}
+
+.view-replay {
+    grid-area: replay;
+}
+
+.view-create {
+    grid-area: create;
+}
+
+.view-animations {
+    grid-area: animations;
+}
+
+.view-nav {
+    display: none;
 }
 
 .panel {
@@ -521,11 +702,11 @@ h3 {
 
 .dropzone:hover,
 .dropzone.dragging {
-    border-color: var(--lime);
+    border-color: var(--accent);
 }
 
 .dropzone:focus-within {
-    outline: 2px solid var(--lime);
+    outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
 
@@ -553,7 +734,7 @@ h3 {
 }
 
 .rig-list li.selected {
-    border-color: var(--lime);
+    border-color: var(--accent);
 }
 
 .rig-button {
@@ -625,7 +806,7 @@ h3 {
 }
 
 .animation-list li.selected p {
-    color: var(--lime);
+    color: var(--accent);
 }
 
 .animation-list p {
@@ -642,8 +823,8 @@ h3 {
 }
 
 .status.completed {
-    border-color: var(--lime);
-    color: var(--lime);
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 .status.failed,
@@ -708,13 +889,13 @@ h3 {
 }
 
 .icon-button:hover {
-    border-color: var(--lime);
+    border-color: var(--accent);
 }
 
 .scrubber {
     flex: 1;
     min-width: 0;
-    accent-color: var(--lime);
+    accent-color: var(--accent);
 }
 
 .timecode {
@@ -722,14 +903,6 @@ h3 {
     font-family: var(--font-mono), monospace;
 }
 
-.viewer-controls select {
-    height: 34px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    font-size: 13px;
-}
 
 .replay-footer {
     display: flex;
@@ -755,13 +928,78 @@ h3 {
     font-size: 14px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1200px) {
     .dashboard {
+        grid-template-columns: 240px minmax(0, 1fr) 320px;
+    }
+}
+
+/* Tablets and phones show one studio view at a time, switched from the bottom bar. */
+@media (max-width: 1000px) {
+    .dashboard {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: none;
+        grid-template-rows: none;
+        padding-bottom: 96px;
+    }
+
+    .dashboard > .panel {
+        grid-area: auto;
+    }
+
+    .dashboard > .panel:not(.active) {
+        display: none;
+    }
+
+    .view-replay .viewer-stage {
+        height: max(300px, calc(100vh - 380px));
+    }
+
+    .view-nav {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 20;
+        display: flex;
+        padding-bottom: env(safe-area-inset-bottom);
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+    }
+
+    .view-nav button {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 10px 0 12px;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 12px;
+    }
+
+    .view-nav button.active {
+        color: var(--accent);
+    }
+}
+
+@media (max-width: 720px) {
+    .wrap {
+        width: calc(100% - 32px);
+    }
+
+    .packs {
         grid-template-columns: 1fr;
     }
 
     .hero {
         padding: 56px 0 40px;
+    }
+
+    .hero-art {
+        width: 120%;
+        right: -30%;
+        opacity: 0.3;
     }
 
     .steps {

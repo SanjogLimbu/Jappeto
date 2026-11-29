@@ -17,6 +17,19 @@ model User {
 
   characters  Character[]
   generations Generation[]
+  purchases   Purchase[]
+}
+
+model Purchase {
+  id              String   @id @default(cuid())
+  stripeSessionId String   @unique
+  credits         Int
+  amount          Int
+  currency        String
+  userId          String
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
 }
 model Account {
   userId String

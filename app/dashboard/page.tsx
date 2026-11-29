@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation"
-import Brand from "@/components/brand"
-import AccountMenu from "@/components/accountMenu"
+import AppHeader from "@/components/appHeader"
 import { CreditsProvider } from "@/components/credits"
 import DashboardClient from "./DashboardClient"
-import { auth, signOut } from "@/auth"
+import { auth } from "@/auth"
 import { db } from "@/lib/db"
 
 //
@@ -26,22 +25,11 @@ export default async function Page() {
     }
 
 
-    async function logOut() {
-        "use server"
-        await signOut({ redirectTo: "/" })
-    }
-
     return (
         <CreditsProvider initial={user.credits}>
-            <header className="header wrap">
-                <Brand />
-
-                <AccountMenu email={user.email} image={user.image} logOut={logOut} />
-            </header>
+            <AppHeader email={user.email} image={user.image} />
 
             <main className="wrap">
-                <h1 className="page-title">Studio</h1>
-
                 <DashboardClient />
             </main>
         </CreditsProvider>

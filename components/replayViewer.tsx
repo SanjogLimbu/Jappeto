@@ -34,7 +34,6 @@ type OrbitControlsLike = {
 
 //
 
-const speeds = [0.25, 0.5, 1, 2]
 const viewDirection = new Vector3(3, 2, 4).normalize()
 
 //
@@ -173,8 +172,8 @@ function Model({ url, onReady, onTick }: ModelProps) {
                 cellSize={height / 8}
                 sectionSize={height / 2}
                 fadeDistance={height * 12}
-                cellColor="#303630"
-                sectionColor="#4a544a"
+                cellColor="#343437"
+                sectionColor="#4c4c4f"
             />
         </>
     )
@@ -190,7 +189,6 @@ export default function ReplayViewer({ url }: { url: string }) {
     const [status, setStatus] = useState<"loading" | "ready" | "static">("loading")
     const [duration, setDuration] = useState(0)
     const [playing, setPlaying] = useState(true)
-    const [speed, setSpeed] = useState(1)
 
     const onReady = useCallback((ready: Player | null) => {
         player.current = ready
@@ -214,9 +212,8 @@ export default function ReplayViewer({ url }: { url: string }) {
     useEffect(() => {
         if (player.current) {
             player.current.action.paused = !playing
-            player.current.action.timeScale = speed
         }
-    }, [playing, speed, status])
+    }, [playing, status])
 
     function seek(time: number) {
         if (!player.current) {
@@ -281,14 +278,6 @@ export default function ReplayViewer({ url }: { url: string }) {
                     <span className="hint timecode">
                         <span ref={clock}>0.00</span> / {duration.toFixed(2)}s
                     </span>
-
-                    <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))} aria-label="Speed">
-                        {speeds.map((value) => (
-                            <option key={value} value={value}>
-                                {value}×
-                            </option>
-                        ))}
-                    </select>
                 </div>
             )}
         </div>

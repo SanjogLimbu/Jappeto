@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
-import { Download } from "lucide-react"
+import { Download, Film, PersonStanding, Sparkles } from "lucide-react"
 import { isFinished } from "@/lib/status"
 import { promptCost, uploadCost } from "@/lib/credits"
 import { useCredits } from "@/components/credits"
@@ -44,6 +44,16 @@ const statusLabels: Record<string, string> = {
     CANCELLED: "Cancelled",
     TIMED_OUT: "Timed out"
 }
+
+// On phones only one view shows at a time; the bottom bar switches between them.
+// The animation list sits under the replay in the same view.
+const views = [
+    { id: "rigs", label: "Rigs", icon: PersonStanding },
+    { id: "create", label: "Create", icon: Sparkles },
+    { id: "replay", label: "Replay", icon: Film }
+] as const
+
+type View = (typeof views)[number]["id"]
 
 //
 
@@ -92,6 +102,8 @@ export default function DashboardClient() {
     const [generations, setGenerations] = useState<Generation[]>([])
     const [selectedGenerationId, setSelectedGenerationId] = useState("")
 
+    const [view, setView] = useState<View>("create")
+
     const selectedRig = rigs.find((rig) => rig.id === selectedRigId)
     const selectedGeneration = generations.find((generation) => generation.id === selectedGenerationId)
     const canGenerate = selectedRig !== undefined && prompt.trim().length > 0 && !submitting && credits >= promptCost
@@ -110,6 +122,10 @@ export default function DashboardClient() {
                 setGenerations(generations)
                 setSelectedRigId(rigs[0]?.id ?? "")
                 setSelectedGenerationId(generations.find((generation) => generation.glbUrl)?.id ?? "")
+
+                if (rigs.length === 0) {
+                    setView("rigs")
+                }
             })
             .catch((error) => setLoadError(error.message))
             .finally(() => setLoaded(true))
@@ -245,6 +261,7 @@ export default function DashboardClient() {
             setCredits((current) => current - promptCost)
             setGenerations((current) => [generation, ...current])
             setSelectedGenerationId(generation.id)
+            setView("replay")
             setPrompt("")
         }
         catch (error) {
@@ -270,9 +287,11 @@ export default function DashboardClient() {
     }
 
 
+    const panel = (id: string, activeOn: View, extra = "") => `panel view-${id}${view === activeOn ? " active" : ""}${extra}`
+
     return (
         <div className="dashboard">
-            <section className="panel">
+            <section className={panel("rigs", "rigs")}>
                 <h2>Rigs</h2>
 
                 <label
@@ -291,7 +310,7 @@ export default function DashboardClient() {
                     <span className="hint">
                         {credits >= uploadCost
                             ? `Drop or choose an FBX or GLB file up to 50 MB · ${uploadCost} credits`
-                            : `You need ${uploadCost} credits to upload a rig.`}
+                            : <>You need {uploadCost} credits to upload a rig. <a href="/credits">Buy credits</a></>}
                     </span>
                 </label>
 
@@ -310,7 +329,10 @@ export default function DashboardClient() {
                                 <button
                                     type="button"
                                     className="rig-button"
-                                    onClick={() => setSelectedRigId(rig.id)}
+                                    onClick={() => {
+                                        setSelectedRigId(rig.id)
+                                        setView("create")
+                                    }}
                                     aria-pressed={rig.id === selectedRigId}
                                 >
                                     <span className="rig-name">{rig.name}</span>
@@ -332,131 +354,150 @@ export default function DashboardClient() {
                 )}
             </section>
 
-            <div className="workspace">
-                <section className="panel">
-                    <h2>Replay</h2>
+            <section className={panel("replay", "replay")}>
+                <h2>Replay</h2>
 
-                    {!selectedGeneration ? (
-                        <p className="empty">Select a finished animation to replay it.</p>
-                    ) : (
-                        <div className="replay">
-                            {selectedGeneration.glbUrl ? (
-                                <ReplayViewer key={selectedGeneration.id} url={selectedGeneration.glbUrl} />
-                            ) : (
-                                <div className="viewer-stage">
-                                    <p className={isFinished(selectedGeneration.status) ? "viewer-message error" : "viewer-message"}>
-                                        {isFinished(selectedGeneration.status)
-                                            ? selectedGeneration.error ?? "This generation didn't produce a preview."
-                                            : `${statusLabels[selectedGeneration.status] ?? selectedGeneration.status}…`}
-                                    </p>
-                                </div>
-                            )}
+                {!selectedGeneration ? (
+                    <div className="viewer-stage">
+                        <p className="viewer-message">Select a finished animation to replay it.</p>
+                    </div>
+                ) : (
+                    <div className="replay">
+                        {selectedGeneration.glbUrl ? (
+                            <ReplayViewer key={selectedGeneration.id} url={selectedGeneration.glbUrl} />
+                        ) : (
+                            <div className="viewer-stage">
+                                <p className={isFinished(selectedGeneration.status) ? "viewer-message error" : "viewer-message"}>
+                                    {isFinished(selectedGeneration.status)
+                                        ? selectedGeneration.error ?? "This generation didn't produce a preview."
+                                        : `${statusLabels[selectedGeneration.status] ?? selectedGeneration.status}…`}
+                                </p>
+                            </div>
+                        )}
 
-                            <div className="replay-footer">
-                                <div>
-                                    <p>{selectedGeneration.prompt}</p>
+                        <div className="replay-footer">
+                            <div>
+                                <p>{selectedGeneration.prompt}</p>
 
-                                    <span className="hint">{selectedGeneration.character.name}</span>
-                                </div>
+                                <span className="hint">{selectedGeneration.character.name}</span>
+                            </div>
 
-                                <div className="downloads">
-                                    {selectedGeneration.glbUrl && (
-                                        <a href={selectedGeneration.glbUrl} className="button ghost">
-                                            <Download size={15} /> GLB
-                                        </a>
-                                    )}
+                            <div className="downloads">
+                                {selectedGeneration.glbUrl && (
+                                    <a href={selectedGeneration.glbUrl} className="button ghost">
+                                        <Download size={15} /> GLB
+                                    </a>
+                                )}
 
-                                    {selectedGeneration.fbxUrl && (
-                                        <a href={selectedGeneration.fbxUrl} className="button ghost">
-                                            <Download size={15} /> FBX
-                                        </a>
-                                    )}
-                                </div>
+                                {selectedGeneration.fbxUrl && (
+                                    <a href={selectedGeneration.fbxUrl} className="button ghost">
+                                        <Download size={15} /> FBX
+                                    </a>
+                                )}
                             </div>
                         </div>
-                    )}
-                </section>
-
-                <form className="panel animation-form" onSubmit={generate}>
-                    <h2>New animation</h2>
-
-                    <div className="field">
-                        Rig
-                        <p className={selectedRig ? "rig-value" : "rig-value hint"}>
-                            {selectedRig ? selectedRig.name : "Upload or select a rig first."}
-                        </p>
                     </div>
+                )}
+            </section>
 
-                    <label className="field">
-                        Prompt
-                        <textarea
-                            value={prompt}
-                            onChange={(event) => setPrompt(event.target.value)}
-                            placeholder="A confident walk cycle with relaxed arms"
-                            rows={4}
-                            maxLength={1000}
-                        />
-                    </label>
+            <form className={panel("create", "create", " animation-form")} onSubmit={generate}>
+                <h2>New animation</h2>
 
-                    <label className="checkbox">
-                        <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} />
-                        Seamless loop
+                <div className="field">
+                    Rig
+                    <p className={selectedRig ? "rig-value" : "rig-value hint"}>
+                        {selectedRig ? selectedRig.name : "Upload or select a rig first."}
+                    </p>
+                </div>
 
-                        <span className="hint">For cycles like walks, runs and idles</span>
-                    </label>
+                <label className="field">
+                    Prompt
+                    <textarea
+                        value={prompt}
+                        onChange={(event) => setPrompt(event.target.value)}
+                        placeholder="A confident walk cycle with relaxed arms"
+                        rows={4}
+                        maxLength={1000}
+                    />
+                </label>
 
-                    {formError && (
-                        <p role="alert" className="error">
-                            {formError}
-                        </p>
-                    )}
+                <label className="checkbox">
+                    <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} />
+                    Seamless loop
 
-                    <div className="form-footer">
-                        <button className="button" disabled={!canGenerate}>
-                            {submitting ? "Starting…" : "Generate"}
-                        </button>
+                    <span className="hint">For cycles like walks, runs and idles</span>
+                </label>
 
-                        <span className="hint">
-                            {credits >= promptCost
-                                ? `${promptCost} credits per prompt. Generation keeps running if you leave this page.`
-                                : `You need ${promptCost} credits to generate.`}
-                        </span>
-                    </div>
-                </form>
+                {formError && (
+                    <p role="alert" className="error">
+                        {formError}
+                    </p>
+                )}
 
-                <section className="panel">
-                    <h2>Animations</h2>
+                <div className="form-footer">
+                    <button className="button" disabled={!canGenerate}>
+                        {submitting ? "Starting…" : "Generate"}
+                    </button>
 
-                    {generations.length === 0 ? (
-                        <p className="empty">Your animations will appear here.</p>
-                    ) : (
-                        <ul className="animation-list">
-                            {generations.map((generation) => (
-                                <li key={generation.id} className={generation.id === selectedGenerationId ? "selected" : ""}>
-                                    <button
-                                        type="button"
-                                        className="animation-button"
-                                        onClick={() => setSelectedGenerationId(generation.id)}
-                                        aria-pressed={generation.id === selectedGenerationId}
-                                    >
-                                        <div>
-                                            <p>{generation.prompt}</p>
+                    <span className="hint">
+                        {credits >= promptCost
+                            ? `${promptCost} credits per prompt. Generation keeps running if you leave this page.`
+                            : <>You need {promptCost} credits to generate. <a href="/credits">Buy credits</a></>}
+                    </span>
+                </div>
+            </form>
 
-                                            <span className="hint">
-                                                {generation.character.name} · {formatDate(generation.createdAt)}
-                                            </span>
-                                        </div>
+            <section className={panel("animations", "replay")}>
+                <h2>Animations</h2>
 
-                                        <span className={`status ${generation.status.toLowerCase()}`}>
-                                            {statusLabels[generation.status] ?? generation.status}
+                {generations.length === 0 ? (
+                    <p className="empty">Your animations will appear here.</p>
+                ) : (
+                    <ul className="animation-list">
+                        {generations.map((generation) => (
+                            <li key={generation.id} className={generation.id === selectedGenerationId ? "selected" : ""}>
+                                <button
+                                    type="button"
+                                    className="animation-button"
+                                    onClick={() => {
+                                        setSelectedGenerationId(generation.id)
+                                        setView("replay")
+                                        window.scrollTo({ top: 0, behavior: "smooth" })
+                                    }}
+                                    aria-pressed={generation.id === selectedGenerationId}
+                                >
+                                    <div>
+                                        <p>{generation.prompt}</p>
+
+                                        <span className="hint">
+                                            {generation.character.name} · {formatDate(generation.createdAt)}
                                         </span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-            </div>
+                                    </div>
+
+                                    <span className={`status ${generation.status.toLowerCase()}`}>
+                                        {statusLabels[generation.status] ?? generation.status}
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+
+            <nav className="view-nav" aria-label="Studio views">
+                {views.map(({ id, label, icon: Icon }) => (
+                    <button
+                        key={id}
+                        type="button"
+                        className={view === id ? "active" : ""}
+                        onClick={() => setView(id)}
+                        aria-current={view === id ? "page" : undefined}
+                    >
+                        <Icon size={20} />
+                        {label}
+                    </button>
+                ))}
+            </nav>
         </div>
     )
 }
