@@ -12,6 +12,7 @@ COPY ai_model/unimate /app/UniMate/unimate
 COPY ai_model/data_process /app/UniMate/data_process
 
 COPY storage.py /app/storage.py
+COPY prompt_rewrite.py /app/prompt_rewrite.py
 COPY handler.py /app/handler.py
 
 CMD ["python", "-u", "/app/handler.py"]

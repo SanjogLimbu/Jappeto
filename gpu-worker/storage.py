@@ -52,8 +52,11 @@ def upload_file(file_path, job_id):
         "size": file_path.stat().st_size
     }
 
+# Bump when rig preprocessing changes, so cached rigs get redone (v2: animal labels, grafted tails)
+RIG_CACHE_VERSION = "v2"
+
 def rig_prefix(character_key):
-    return f"rigs/{character_key}/"
+    return f"rigs/{character_key}/{RIG_CACHE_VERSION}/"
 
 def upload_rig(character_key, rig_dir):
     files = sorted(path for path in rig_dir.rglob("*") if path.is_file())

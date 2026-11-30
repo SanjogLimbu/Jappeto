@@ -2,9 +2,9 @@
 
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
-import { Grid, OrbitControls, useAnimations, useGLTF } from "@react-three/drei"
+import { Grid, OrbitControls, useAnimations, useFBX, useGLTF } from "@react-three/drei"
 import { Box3, Vector3 } from "three"
-import type { AnimationAction, AnimationMixer, Object3D, PerspectiveCamera } from "three"
+import type { AnimationAction, AnimationClip, AnimationMixer, Mesh, Object3D, PerspectiveCamera, SkinnedMesh } from "three"
 import { Pause, Play, RotateCcw } from "lucide-react"
 
 //
@@ -16,8 +16,14 @@ type Player = {
 
 type ModelProps = {
     url: string
+    animate: boolean
     onReady: (player: Player | null) => void
     onTick: (time: number) => void
+}
+
+type ModelViewProps = Omit<ModelProps, "url"> & {
+    object: Object3D
+    animations: AnimationClip[]
 }
 
 type FramingProps = {
@@ -25,6 +31,13 @@ type FramingProps = {
     action: AnimationAction | null
     mixer: AnimationMixer
     onHeight: (height: number) => void
+}
+
+type ReplayViewerProps = {
+    url: string
+    format?: "glb" | "fbx"
+    // Show the rig in its rest pose instead of playing its first clip
+    restPose?: boolean
 }
 
 type OrbitControlsLike = {
@@ -55,24 +68,19 @@ class LoadError extends Component<{ children: React.ReactNode }, { failed: boole
     }
 }
 
-// Frames the posed model and follows its travel, so it stays centred while the grid moves.
+// Fits a fixed camera once to everything the model covers during its clip.
 function Framing({ scene, action, mixer, onHeight }: FramingProps) {
     const camera = useThree((state) => state.camera) as PerspectiveCamera
     const controls = useThree((state) => state.controls) as unknown as OrbitControlsLike | null
-    const track = useRef<Vector3[]>([])
-    const followed = useRef(new Vector3())
 
     useLayoutEffect(() => {
         const samples = action ? 24 : 0
         const duration = action?.getClip().duration ?? 0
-        const centers: Vector3[] = []
-        const pose = new Box3()
-        let floor = Infinity
+        const bounds = new Box3()
 
         scene.position.set(0, 0, 0)
         action?.play()
 
-        // Sample the posed bounds through the clip; the pose box leaves out the travel
         for (let i = 0; i <= samples; i++) {
             if (action) {
                 action.time = (duration * i) / samples
@@ -80,26 +88,20 @@ function Framing({ scene, action, mixer, onHeight }: FramingProps) {
             }
 
             scene.updateMatrixWorld(true)
-            const box = new Box3().setFromObject(scene, true)
-            const center = box.getCenter(new Vector3())
-
-            centers.push(center)
-            floor = Math.min(floor, box.min.y)
-            pose.union(box.translate(new Vector3(centers[0].x - center.x, 0, centers[0].z - center.z)))
+            bounds.union(new Box3().setFromObject(scene, true))
         }
 
 
-        // Start centred over the origin, standing on the grid
-        const offset = new Vector3(-centers[0].x, -floor, -centers[0].z)
+        // Centred over the origin, standing on the grid
+        const center = bounds.getCenter(new Vector3())
+        const offset = new Vector3(-center.x, -bounds.min.y, -center.z)
 
         scene.position.copy(offset)
-        track.current = centers.map((center) => center.add(offset).setY(0))
-        followed.current.set(0, 0, 0)
-        pose.translate(offset)
-        onHeight(pose.max.y - pose.min.y || 1)
+        bounds.translate(offset)
+        onHeight(bounds.max.y - bounds.min.y || 1)
 
-        const target = pose.getCenter(new Vector3())
-        const radius = pose.getSize(new Vector3()).length() / 2 || 1
+        const target = bounds.getCenter(new Vector3())
+        const radius = bounds.getSize(new Vector3()).length() / 2 || 1
         const distance = (radius / Math.sin((camera.fov * Math.PI) / 360)) * 1.1
 
         camera.position.copy(target).add(viewDirection.clone().multiplyScalar(distance))
@@ -110,35 +112,63 @@ function Framing({ scene, action, mixer, onHeight }: FramingProps) {
         controls?.update()
     }, [scene, action, mixer, onHeight, camera, controls])
 
-    useFrame(() => {
-        const centers = track.current
+    return null
+}
 
-        if (!action || !controls || centers.length < 2) {
+function GltfModel({ url, ...props }: ModelProps) {
+    const { scene, animations } = useGLTF(url)
+
+    return <ModelView object={scene} animations={animations} {...props} />
+}
+
+function FbxModel({ url, ...props }: ModelProps) {
+    const object = useFBX(url)
+
+    return <ModelView object={object} animations={object.animations} {...props} />
+}
+
+// Uploaded rigs often mark opaque materials as transparent (FBX opacity quirks, hair cards), which
+// three.js draws see-through and unsorted. Opaque-enough materials become opaque, real alpha becomes
+// a cutout; skinned meshes skip culling, since their rest-pose bounds miss the animated pose.
+function fixMaterials(scene: Object3D) {
+    scene.traverse((node) => {
+        const mesh = node as Mesh
+
+        if (!mesh.isMesh) {
             return
         }
 
 
-        const duration = action.getClip().duration || 1
-        const f = ((action.time % duration) / duration) * (centers.length - 1)
-        const i = Math.min(Math.floor(f), centers.length - 2)
-        const center = centers[i].clone().lerp(centers[i + 1], f - i)
-        const delta = center.clone().sub(followed.current)
+        if ((mesh as SkinnedMesh).isSkinnedMesh) {
+            mesh.frustumCulled = false
+        }
 
-        followed.current.copy(center)
-        camera.position.add(delta)
-        controls.target.add(delta)
-        controls.update()
+
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            if (!material.transparent) {
+                continue
+            }
+
+
+            const textured = "map" in material && Boolean(material.map) || "alphaMap" in material && Boolean(material.alphaMap)
+
+            if (material.opacity >= 0.95 || textured) {
+                material.transparent = false
+                material.depthWrite = true
+                material.alphaTest = textured ? 0.5 : 0
+                material.needsUpdate = true
+            }
+        }
     })
-
-    return null
 }
 
-function Model({ url, onReady, onTick }: ModelProps) {
-    const { scene, animations } = useGLTF(url)
+function ModelView({ object: scene, animations, animate, onReady, onTick }: ModelViewProps) {
     const { actions, names, mixer } = useAnimations(animations, scene)
     const [height, setHeight] = useState(1)
 
-    const action = actions[names[0]] ?? null
+    useLayoutEffect(() => fixMaterials(scene), [scene])
+
+    const action = animate ? actions[names[0]] ?? null : null
 
     useEffect(() => {
         if (!action) {
@@ -181,7 +211,9 @@ function Model({ url, onReady, onTick }: ModelProps) {
 
 //
 
-export default function ReplayViewer({ url }: { url: string }) {
+export default function ReplayViewer({ url, format = "glb", restPose = false }: ReplayViewerProps) {
+    const Model = format === "fbx" ? FbxModel : GltfModel
+
     const player = useRef<Player | null>(null)
     const slider = useRef<HTMLInputElement>(null)
     const clock = useRef<HTMLSpanElement>(null)
@@ -236,17 +268,22 @@ export default function ReplayViewer({ url }: { url: string }) {
                         <directionalLight position={[-6, 3, -4]} intensity={0.6} />
 
                         <Suspense fallback={null}>
-                            <Model url={url} onReady={onReady} onTick={onTick} />
+                            <Model url={url} animate={!restPose} onReady={onReady} onTick={onTick} />
                         </Suspense>
 
                         <OrbitControls makeDefault />
                     </Canvas>
 
-                    {status === "loading" && <p className="viewer-message">Loading…</p>}
+                    {status === "loading" && (
+                        <div className="viewer-message viewer-loading" role="status">
+                            <span className="spinner" />
+                            Loading…
+                        </div>
+                    )}
                 </LoadError>
             </div>
 
-            {status === "static" && <p className="hint">This file has no animation clip.</p>}
+            {status === "static" && !restPose && <p className="hint">This file has no animation clip.</p>}
 
             {status === "ready" && (
                 <div className="viewer-controls">

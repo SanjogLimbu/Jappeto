@@ -23,12 +23,12 @@ export type RunpodJob = {
 
 //
 
-export async function submitGeneration(prompt: string, characterKey: string, loop: boolean): Promise<RunpodJob> {
+export async function submitGeneration(prompt: string, characterKey: string, loop: boolean, inPlace: boolean, fps: number): Promise<RunpodJob> {
     const response = await fetch(`${baseUrl}/run`, {
         method: "POST",
         headers,
         body: JSON.stringify({
-            input: { prompt, character_key: characterKey, loop }
+            input: { prompt, character_key: characterKey, loop, in_place: inPlace, fps }
         }),
         cache: "no-store"
     })

@@ -1,7 +1,10 @@
 import Link from "next/link"
+import { Check } from "lucide-react"
 import Brand from "./brand"
 import AuthForm from "./authForm"
 import OAuthButtons from "./oauthButtons"
+import HeroVideo from "./heroVideo"
+import { freeCredits, promptCost } from "@/lib/credits"
 
 //
 
@@ -16,6 +19,12 @@ const errorMessages: Record<string, string> = {
     OAuthAccountNotLinked: "That email already has an account. Log in the way you did before."
 }
 
+const points = [
+    `${freeCredits} free credits, enough for ${Math.floor(freeCredits / promptCost)} prompts`,
+    "Animate your own rigged characters",
+    "Export FBX and GLB"
+]
+
 //
 
 export default function AuthShell({
@@ -23,34 +32,58 @@ export default function AuthShell({
     error
 }: Props) {
     return (
-        <main className="auth wrap">
-            <header className="header">
+        <main className="auth">
+            <aside className="auth-showcase">
                 <Brand />
-            </header>
 
-            <div className="auth-card">
-                <h1>{signup ? "Create your account" : "Log in to Jappeto"}</h1>
+                <div>
+                    <h2>Animate a 3D character with a single sentence.</h2>
 
-                {error && (
-                    <p role="alert" className="error auth-error">
-                        {errorMessages[error] ?? "Sign in failed. Please try again."}
+                    <ul className="auth-points">
+                        {points.map((point) => (
+                            <li key={point}>
+                                <Check size={16} /> {point}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+
+                <HeroVideo className="auth-art" />
+            </aside>
+
+            <section className="auth-main">
+                <header className="header">
+                    <Brand />
+                </header>
+
+                <div className="auth-card">
+                    <h1>{signup ? "Create your account" : "Welcome back"}</h1>
+
+                    <p className="auth-subtitle">
+                        {signup ? `Start with ${freeCredits} free credits. No card needed.` : "Log in to keep animating."}
                     </p>
-                )}
 
-                <AuthForm signup={signup} />
+                    {error && (
+                        <p role="alert" className="error auth-error">
+                            {errorMessages[error] ?? "Sign in failed. Please try again."}
+                        </p>
+                    )}
 
-                <p className="switch">
-                    {signup ? "Already have an account? " : "No account yet? "}
+                    <AuthForm signup={signup} />
 
-                    <Link href={signup ? "/login" : "/signup"}>
-                        {signup ? "Log in" : "Sign up"}
-                    </Link>
-                </p>
+                    <p className="switch">
+                        {signup ? "Already have an account? " : "No account yet? "}
 
-                <div className="divider">or</div>
+                        <Link href={signup ? "/login" : "/signup"}>
+                            {signup ? "Log in" : "Sign up"}
+                        </Link>
+                    </p>
 
-                <OAuthButtons />
-            </div>
+                    <div className="divider">or</div>
+
+                    <OAuthButtons />
+                </div>
+            </section>
         </main>
     )
 }

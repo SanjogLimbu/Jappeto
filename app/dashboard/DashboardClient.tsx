@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
-import { Download, Film, PersonStanding, Sparkles } from "lucide-react"
+import { Download, Film, List, PersonStanding, Sparkles, Trash2, Upload } from "lucide-react"
+import { heroPoster } from "@/components/heroVideo"
 import { isFinished } from "@/lib/status"
 import { promptCost, uploadCost } from "@/lib/credits"
 import { useCredits } from "@/components/credits"
+import { checkRig } from "@/lib/rigCheck"
+import Dropdown from "@/components/dropdown"
 
 //
 
@@ -33,6 +36,7 @@ type Generation = {
 
 const rigFormats = [".fbx", ".glb"]
 const maxRigBytes = 50 * 1024 * 1024
+const frameRates = [24, 30, 60]
 const pollInterval = 4000
 
 const statusLabels: Record<string, string> = {
@@ -96,16 +100,20 @@ export default function DashboardClient() {
 
     const [prompt, setPrompt] = useState("")
     const [loop, setLoop] = useState(false)
+    const [inPlace, setInPlace] = useState(true)
+    const [fps, setFps] = useState(30)
     const [submitting, setSubmitting] = useState(false)
     const [formError, setFormError] = useState("")
 
     const [generations, setGenerations] = useState<Generation[]>([])
     const [selectedGenerationId, setSelectedGenerationId] = useState("")
+    const [rigUrl, setRigUrl] = useState("")
 
     const [view, setView] = useState<View>("create")
 
     const selectedRig = rigs.find((rig) => rig.id === selectedRigId)
-    const selectedGeneration = generations.find((generation) => generation.id === selectedGenerationId)
+    const rigGenerations = generations.filter((generation) => generation.character.id === selectedRigId)
+    const selectedGeneration = rigGenerations.find((generation) => generation.id === selectedGenerationId)
     const canGenerate = selectedRig !== undefined && prompt.trim().length > 0 && !submitting && credits >= promptCost
     const canUpload = !uploading && credits >= uploadCost
 
@@ -121,7 +129,7 @@ export default function DashboardClient() {
                 setRigs(rigs)
                 setGenerations(generations)
                 setSelectedRigId(rigs[0]?.id ?? "")
-                setSelectedGenerationId(generations.find((generation) => generation.glbUrl)?.id ?? "")
+                setSelectedGenerationId(generations.find((generation) => generation.glbUrl && generation.character.id === rigs[0]?.id)?.id ?? "")
 
                 if (rigs.length === 0) {
                     setView("rigs")
@@ -130,6 +138,26 @@ export default function DashboardClient() {
             .catch((error) => setLoadError(error.message))
             .finally(() => setLoaded(true))
     }, [])
+
+    // With no animation selected, the replay shows the rig itself in its rest pose.
+    useEffect(() => {
+        setRigUrl("")
+
+        if (!selectedRigId || selectedGenerationId) {
+            return
+        }
+
+
+        let current = true
+
+        request<{ url: string }>(`/api/characters/${selectedRigId}`)
+            .then(({ url }) => current && setRigUrl(url))
+            .catch(() => {})
+
+        return () => {
+            current = false
+        }
+    }, [selectedRigId, selectedGenerationId])
 
     useEffect(() => {
         if (!pendingIds) {
@@ -165,6 +193,15 @@ export default function DashboardClient() {
 
 
             setUploading(file.name)
+
+            // Checked before anything is uploaded or charged
+            const problem = await checkRig(file)
+
+            if (problem) {
+                setUploadError(problem)
+                continue
+            }
+
 
             try {
                 const { uploadUrl, character } = await post<{ uploadUrl: string, character: Rig }>(
@@ -255,7 +292,9 @@ export default function DashboardClient() {
             const generation = await post<Generation>("/api/generations", {
                 prompt: prompt.trim(),
                 characterId: selectedRig.id,
-                loop
+                loop,
+                inPlace,
+                fps
             })
 
             setCredits((current) => current - promptCost)
@@ -273,8 +312,36 @@ export default function DashboardClient() {
     }
 
 
+    // Placeholder panels shaped like the studio, shown while it loads
     if (!loaded) {
-        return <p className="empty">Loading your studio…</p>
+        return (
+            <div className="dashboard" aria-busy="true" aria-label="Loading your studio">
+                <section className="panel view-rigs">
+                    <span className="skeleton skeleton-title" />
+                    <span className="skeleton skeleton-drop" />
+                    <span className="skeleton skeleton-row" />
+                    <span className="skeleton skeleton-row" />
+                </section>
+
+                <section className="panel view-replay">
+                    <span className="skeleton skeleton-title" />
+                    <span className="skeleton skeleton-stage" />
+                </section>
+
+                <section className="panel view-create active">
+                    <span className="skeleton skeleton-title" />
+                    <span className="skeleton skeleton-line" />
+                    <span className="skeleton skeleton-box" />
+                    <span className="skeleton skeleton-button" />
+                </section>
+
+                <section className="panel view-animations">
+                    <span className="skeleton skeleton-title" />
+                    <span className="skeleton skeleton-row" />
+                    <span className="skeleton skeleton-row" />
+                </section>
+            </div>
+        )
     }
 
 
@@ -292,7 +359,10 @@ export default function DashboardClient() {
     return (
         <div className="dashboard">
             <section className={panel("rigs", "rigs")}>
-                <h2>Rigs</h2>
+                <h2 className="panel-title">
+                    <PersonStanding size={18} /> Rigs
+                    {rigs.length > 0 && <span className="count">{rigs.length}</span>}
+                </h2>
 
                 <label
                     className={dragging ? "dropzone dragging" : "dropzone"}
@@ -304,6 +374,10 @@ export default function DashboardClient() {
                     onDrop={dropRigs}
                 >
                     <input type="file" accept={rigFormats.join(",")} multiple onChange={uploadRigs} disabled={!canUpload} />
+
+                    <span className="dropzone-icon">
+                        <Upload size={18} />
+                    </span>
 
                     <span>{uploading ? `Uploading ${uploading}…` : "Upload a rig"}</span>
 
@@ -321,7 +395,10 @@ export default function DashboardClient() {
                 )}
 
                 {rigs.length === 0 ? (
-                    <p className="empty">No rigs uploaded yet.</p>
+                    <div className="empty-state">
+                        <PersonStanding size={22} />
+                        <p>No rigs yet. Upload a rigged character to get started.</p>
+                    </div>
                 ) : (
                     <ul className="rig-list">
                         {rigs.map((rig) => (
@@ -331,13 +408,20 @@ export default function DashboardClient() {
                                     className="rig-button"
                                     onClick={() => {
                                         setSelectedRigId(rig.id)
+                                        setSelectedGenerationId("")
                                         setView("create")
                                     }}
                                     aria-pressed={rig.id === selectedRigId}
                                 >
-                                    <span className="rig-name">{rig.name}</span>
+                                    <span className="rig-icon">
+                                        <PersonStanding size={16} />
+                                    </span>
 
-                                    <span className="hint">{formatDate(rig.createdAt)}</span>
+                                    <span className="rig-text">
+                                        <span className="rig-name">{rig.name}</span>
+
+                                        <span className="hint">{formatDate(rig.createdAt)}</span>
+                                    </span>
                                 </button>
 
                                 <button
@@ -345,8 +429,9 @@ export default function DashboardClient() {
                                     className="remove"
                                     onClick={() => removeRig(rig)}
                                     aria-label={`Remove ${rig.name}`}
+                                    title="Remove"
                                 >
-                                    Remove
+                                    <Trash2 size={15} />
                                 </button>
                             </li>
                         ))}
@@ -355,11 +440,37 @@ export default function DashboardClient() {
             </section>
 
             <section className={panel("replay", "replay")}>
-                <h2>Replay</h2>
+                <h2 className="panel-title">
+                    <Film size={18} /> Replay
+                </h2>
 
-                {!selectedGeneration ? (
+                {!selectedGeneration && selectedRig && rigUrl ? (
+                    <div className="replay">
+                        <ReplayViewer
+                            key={rigUrl}
+                            url={rigUrl}
+                            format={selectedRig.name.toLowerCase().endsWith(".fbx") ? "fbx" : "glb"}
+                            restPose
+                        />
+
+                        <div className="replay-footer">
+                            <div>
+                                <p>{selectedRig.name}</p>
+
+                                <span className="hint">Rest pose. Select an animation to play it.</span>
+                            </div>
+                        </div>
+                    </div>
+                ) : !selectedGeneration && selectedRig ? (
+                    <div className="viewer-stage viewer-loading" role="status">
+                        <span className="spinner" />
+                        Loading the rig…
+                    </div>
+                ) : !selectedGeneration ? (
                     <div className="viewer-stage">
-                        <p className="viewer-message">Select a finished animation to replay it.</p>
+                        <img className="viewer-art" src={heroPoster} alt="" />
+
+                        <p className="viewer-message">Select a rig to see it here.</p>
                     </div>
                 ) : (
                     <div className="replay">
@@ -401,7 +512,9 @@ export default function DashboardClient() {
             </section>
 
             <form className={panel("create", "create", " animation-form")} onSubmit={generate}>
-                <h2>New animation</h2>
+                <h2 className="panel-title">
+                    <Sparkles size={18} /> New animation
+                </h2>
 
                 <div className="field">
                     Rig
@@ -416,17 +529,29 @@ export default function DashboardClient() {
                         value={prompt}
                         onChange={(event) => setPrompt(event.target.value)}
                         placeholder="A confident walk cycle with relaxed arms"
-                        rows={4}
+                        rows={3}
                         maxLength={1000}
                     />
                 </label>
 
-                <label className="checkbox">
-                    <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} />
-                    Seamless loop
+                <div className="options-row">
+                    <label className="checkbox">
+                        <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} />
+                        Looped
+                    </label>
 
-                    <span className="hint">For cycles like walks, runs and idles</span>
-                </label>
+                    <label className="checkbox">
+                        <input type="checkbox" checked={inPlace} onChange={(event) => setInPlace(event.target.checked)} />
+                        In place
+                    </label>
+                </div>
+
+                <Dropdown
+                    label="Frame rate"
+                    value={fps}
+                    options={frameRates.map((rate) => ({ value: rate, label: `${rate} fps` }))}
+                    onChange={setFps}
+                />
 
                 {formError && (
                     <p role="alert" className="error">
@@ -436,7 +561,7 @@ export default function DashboardClient() {
 
                 <div className="form-footer">
                     <button className="button" disabled={!canGenerate}>
-                        {submitting ? "Starting…" : "Generate"}
+                        <Sparkles size={16} /> {submitting ? "Starting…" : "Generate"}
                     </button>
 
                     <span className="hint">
@@ -448,13 +573,23 @@ export default function DashboardClient() {
             </form>
 
             <section className={panel("animations", "replay")}>
-                <h2>Animations</h2>
+                <h2 className="panel-title">
+                    <List size={18} /> Animations
+                    {rigGenerations.length > 0 && <span className="count">{rigGenerations.length}</span>}
+                </h2>
 
-                {generations.length === 0 ? (
-                    <p className="empty">Your animations will appear here.</p>
+                {rigGenerations.length === 0 ? (
+                    <div className="empty-state">
+                        <Film size={22} />
+                        <p>
+                            {selectedRig
+                                ? `No animations for ${selectedRig.name} yet.`
+                                : "Select a rig to see its animations."}
+                        </p>
+                    </div>
                 ) : (
                     <ul className="animation-list">
-                        {generations.map((generation) => (
+                        {rigGenerations.map((generation) => (
                             <li key={generation.id} className={generation.id === selectedGenerationId ? "selected" : ""}>
                                 <button
                                     type="button"

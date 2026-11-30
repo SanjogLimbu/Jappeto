@@ -2,10 +2,34 @@ import { NextResponse } from "next/server"
 import { DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3"
 import { auth } from "@/auth"
 import { db } from "@/lib/db"
-import { r2, bucket, deleteRigCache } from "@/lib/r2"
+import { r2, bucket, deleteRigCache, downloadUrl } from "@/lib/r2"
 import { uploadCost } from "@/lib/credits"
 
 //
+
+// A short-lived link to the uploaded rig, so the replay can show it in its rest pose.
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+    const userId = (await auth())?.user?.id
+
+    if (!userId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+
+    const { id } = await params
+
+    const character = await db.character.findFirst({
+        where: { id, userId },
+        select: { fileKey: true }
+    })
+
+    if (!character) {
+        return NextResponse.json({ error: "Character not found" }, { status: 404 })
+    }
+
+
+    return NextResponse.json({ url: await downloadUrl(character.fileKey) })
+}
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
     const userId = (await auth())?.user?.id

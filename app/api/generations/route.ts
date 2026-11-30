@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     }
 
 
-    const { prompt, characterId, loop } = parsed.data
+    const { prompt, characterId, loop, inPlace, fps } = parsed.data
 
     const character = await db.character.findFirst({
         where: { id: characterId, userId }
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
 
 
     try {
-        const job = await submitGeneration(prompt, character.fileKey, loop)
+        const job = await submitGeneration(prompt, character.fileKey, loop, inPlace, fps)
 
         const updated = await db.generation.update({
             where: { id: generation.id },

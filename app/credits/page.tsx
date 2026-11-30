@@ -1,23 +1,18 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import Link from "next/link"
+import { ArrowLeft, Check, Coins, Lock } from "lucide-react"
 import AppHeader from "@/components/appHeader"
 import { CreditsProvider } from "@/components/credits"
 import { auth } from "@/auth"
 import { db } from "@/lib/db"
 import { stripe } from "@/lib/stripe"
-import { creditPacks, promptCost, uploadCost } from "@/lib/credits"
+import { creditPacks, formatPrice, promptCost, uploadCost } from "@/lib/credits"
 
 //
 
 // AIaaS, cloud based, business use. Managed Payments needs a tax code on every product.
 const taxCode = "txcd_10105002"
-
-//
-
-function formatPrice(cents: number) {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100)
-}
 
 //
 
@@ -87,11 +82,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         <CreditsProvider initial={user.credits}>
             <AppHeader email={user.email} image={user.image} />
 
-            <main className="wrap">
+            <main className="wrap credits-page">
                 <h1 className="page-title">Buy credits</h1>
 
-                <p className="lead">
-                    Each prompt costs {promptCost} credits and each rig upload costs {uploadCost}. Credits never expire.
+                <p className="section-lead">
+                    One-time packs, no subscription. Each prompt costs {promptCost} credits and each rig upload costs {uploadCost}.
                 </p>
 
                 {purchased && (
@@ -100,26 +95,50 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                     </p>
                 )}
 
-                <div className="packs">
+                <div className="balance-card">
+                    <span className="feature-icon">
+                        <Coins size={20} />
+                    </span>
+
+                    <div>
+                        <p className="hint">Your balance</p>
+
+                        <p className="balance">
+                            {user.credits.toLocaleString()} credits
+                            <span className="hint"> · about {Math.floor(user.credits / promptCost)} prompts</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div className="price-grid packs">
                     {creditPacks.map((pack) => (
-                        <form key={pack.id} action={buy} className="panel pack">
+                        <form key={pack.id} action={buy} className={pack.id === "creator" ? "price-card featured" : "price-card"}>
                             <input type="hidden" name="pack" value={pack.id} />
 
-                            <h2>{pack.name}</h2>
+                            {pack.id === "creator" && <span className="badge">Recommended</span>}
 
-                            <p className="pack-credits">{pack.credits.toLocaleString()} credits</p>
+                            <h3>{pack.name}</h3>
 
-                            <p className="hint">
-                                {pack.credits / promptCost} prompts · {formatPrice(pack.price)}
-                            </p>
+                            <p className="price">{formatPrice(pack.price)}</p>
 
-                            <button className="button">Buy for {formatPrice(pack.price)}</button>
+                            <ul>
+                                <li><Check size={16} /> {pack.credits.toLocaleString()} credits</li>
+                                <li><Check size={16} /> {pack.credits / promptCost} prompts</li>
+                                <li><Check size={16} /> About {formatPrice(pack.price / (pack.credits / promptCost))} per prompt</li>
+                                <li><Check size={16} /> Credits never expire</li>
+                            </ul>
+
+                            <button className={pack.id === "creator" ? "button" : "button ghost"}>Buy {pack.name}</button>
                         </form>
                     ))}
                 </div>
 
+                <p className="secure-note">
+                    <Lock size={14} /> Secure checkout by Stripe. Your card details never reach our servers.
+                </p>
+
                 <Link href="/dashboard" className="back-link">
-                    Back to the studio
+                    <ArrowLeft size={16} /> Back to the studio
                 </Link>
             </main>
         </CreditsProvider>

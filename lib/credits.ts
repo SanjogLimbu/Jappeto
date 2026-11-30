@@ -14,6 +14,13 @@ export const creditPacks = [
 
 //
 
+// Keep in sync with the User.credits default in schema.prisma.
+export const freeCredits = 35
+
+export function formatPrice(cents: number) {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100)
+}
+
 // Only decrements when the balance covers the cost, so concurrent requests can't overdraw it.
 export async function spendCredits(tx: Prisma.TransactionClient, userId: string, amount: number) {
     const { count } = await tx.user.updateMany({

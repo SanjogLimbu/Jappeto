@@ -27,5 +27,7 @@ export const uploadSchema = z.object({
 export const generationSchema = z.object({
     prompt: z.string().trim().min(1).max(1000),
     characterId: z.string().min(1),
-    loop: z.boolean().default(false)
+    loop: z.boolean().default(false),
+    inPlace: z.boolean().default(true),
+    fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).default(30)
 })
