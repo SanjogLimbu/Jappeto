@@ -1,0 +1,14 @@
+# Jappeto
+
+> Jappeto is a text-to-motion AI tool for rigged 3D characters. Upload your own FBX or GLB rig, describe the motion in a sentence, replay it in the browser and download the animation as FBX or GLB. It works on humanoids, animals, creatures and objects because the motion is generated for the character's own skeleton.
+
+- Pricing: one-time credit packs. 10 credits per prompt, 5 per rig upload, 35 free credits on sign-up. Credits never expire.
+- Options: looped, in place, 24/30/60 fps.
+
+## Pages
+
+- [Home](https://www.jappeto.com/): features, pricing and FAQ
+- [Text to motion](https://www.jappeto.com/text-to-motion): how text-to-motion AI works and how to write prompts
+- [Animate a custom rig](https://www.jappeto.com/animate-custom-rig): supported rig types, requirements and upload errors
+- [Mixamo alternative](https://www.jappeto.com/mixamo-alternative): comparison with Mixamo
+- [Import guide](https://www.jappeto.com/docs): using the animations in Blender, Unity, Unreal Engine, Godot, Maya and three.js

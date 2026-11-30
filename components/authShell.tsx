@@ -37,7 +37,7 @@ export default function AuthShell({
                 <Brand />
 
                 <div>
-                    <h2>Animate a 3D character with a single sentence.</h2>
+                    <p className="auth-showcase-title">Animate a 3D character with a single sentence.</p>
 
                     <ul className="auth-points">
                         {points.map((point) => (

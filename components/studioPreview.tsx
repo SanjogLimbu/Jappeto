@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Download, Play, Sparkles } from "lucide-react"
 import HeroVideo from "@/components/heroVideo"
 
@@ -19,7 +19,7 @@ const holdMs = 3200
 
 // A looping mock of the studio: a prompt types itself while the rendered character runs.
 export default function StudioPreview() {
-    const [progress, setProgress] = useState(0)
+    const bar = useRef<HTMLSpanElement>(null)
     const [promptIndex, setPromptIndex] = useState(0)
     const [typed, setTyped] = useState(0)
 
@@ -36,6 +36,13 @@ export default function StudioPreview() {
 
         return () => clearTimeout(timer)
     }, [ready, typed])
+
+    // Written straight to the bar: a state update every frame would re-render the whole preview
+    const onTime = useCallback((progress: number) => {
+        if (bar.current) {
+            bar.current.style.width = `${progress * 100}%`
+        }
+    }, [])
 
     return (
         <div className="preview" aria-hidden="true">
@@ -58,7 +65,7 @@ export default function StudioPreview() {
             </div>
 
             <div className={ready ? "preview-stage" : "preview-stage pending"}>
-                <HeroVideo playing={ready} onTime={setProgress} />
+                <HeroVideo playing={ready} onTime={onTime} />
 
                 {!ready && <span className="spinner" />}
             </div>
@@ -67,7 +74,7 @@ export default function StudioPreview() {
                 <Play size={14} />
 
                 <div className="preview-track">
-                    <span style={{ width: `${progress * 100}%` }} />
+                    <span ref={bar} style={{ width: 0 }} />
                 </div>
 
                 <span className="preview-chip">

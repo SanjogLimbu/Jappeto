@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { Download, Film, List, PersonStanding, Sparkles, Trash2, Upload } from "lucide-react"
-import { heroPoster } from "@/components/heroVideo"
+import { heroPoster } from "@/lib/site"
 import { isFinished } from "@/lib/status"
 import { promptCost, uploadCost } from "@/lib/credits"
 import { useCredits } from "@/components/credits"

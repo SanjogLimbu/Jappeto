@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import Link from "next/link"
@@ -10,6 +11,11 @@ import { stripe } from "@/lib/stripe"
 import { creditPacks, formatPrice, promptCost, uploadCost } from "@/lib/credits"
 
 //
+
+export const metadata: Metadata = {
+    title: "Buy credits",
+    robots: { index: false, follow: false }
+}
 
 // AIaaS, cloud based, business use. Managed Payments needs a tax code on every product.
 const taxCode = "txcd_10105002"
