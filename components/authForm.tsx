@@ -6,6 +6,43 @@ import { signIn } from "next-auth/react"
 
 //
 
+export async function authenticate(
+    email: string,
+    password: string,
+    signup = false
+) {
+    if (signup) {
+        const response = await fetch("/api/signup", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ email, password })
+        });
+
+        if (!response.ok) {
+            const body = await response.json()
+            throw new Error(body.error || "Signup failed.")
+        }
+    }
+
+    const result = await signIn("credentials", {
+        email,
+        password,
+        redirect: false
+    });
+
+    if (!result || result.error) {
+        throw new Error(
+            signup
+                ? "Account created. Please log in."
+                : "Invalid email or password."
+        );
+    }
+}
+
+//
+
 export default function AuthForm({ signup = false }: { signup?: boolean }) {
     const router = useRouter()
 
@@ -13,55 +50,34 @@ export default function AuthForm({ signup = false }: { signup?: boolean }) {
     const [busy, setBusy] = useState(false)
     const [visible, setVisible] = useState(false)
 
-    async function submit(event: React.FormEvent<HTMLFormElement>) {
+    async function submit(event: React.SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         setBusy(true)
         setError("")
 
-        const data = Object.fromEntries(new FormData(event.currentTarget))
+        const data = new FormData(event.currentTarget);
 
         try {
-            if (signup) {
-                const response = await fetch(
-                    "/api/signup",
-                    {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify(data)
-                    }
-                )
-
-                if (!response.ok) {
-                    const body = await response.json()
-                    throw new Error(body.error || "Signup failed.")
-                }
-            }
-
-
-            const result = await signIn("credentials", {
-                email: data.email,
-                password: data.password,
-                redirect: false
-            })
-
-            if (!result || result.error) {
-                throw new Error(signup ? "Account created. Please log in." : "Invalid email or password.")
-            }
-
+            await authenticate(
+                String(data.get("email")),
+                String(data.get("password")),
+                signup
+            )
 
             router.replace("/dashboard")
             router.refresh()
         }
         catch (error) {
-            setError(error instanceof Error ? error.message : "Something went wrong.")
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong."
+            );
         }
         finally {
             setBusy(false)
         }
     }
-
 
     return (
         <form onSubmit={submit} className="auth-form">
