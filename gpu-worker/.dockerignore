@@ -1,6 +1,0 @@
-ai_model/.git
-ai_model/data_process/scripts
-.env
-.env.*
-__pycache__/
-*.pyc
