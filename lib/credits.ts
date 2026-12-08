@@ -15,7 +15,7 @@ export const creditPacks = [
 //
 
 // Keep in sync with the User.credits default in schema.prisma.
-export const freeCredits = 35
+export const freeCredits = 70
 
 export function formatPrice(cents: number) {
     return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100)
