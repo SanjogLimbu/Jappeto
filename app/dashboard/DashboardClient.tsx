@@ -37,6 +37,11 @@ type Generation = {
 const rigFormats = [".fbx", ".glb"]
 const maxRigBytes = 50 * 1024 * 1024
 const frameRates = [24, 30, 60]
+const styles = [
+    { value: "auto", label: "Automatic" },
+    { value: "mocap", label: "Motion capture" },
+    { value: "keyframed", label: "Keyframed" }
+]
 const pollInterval = 4000
 
 const statusLabels: Record<string, string> = {
@@ -102,6 +107,7 @@ export default function DashboardClient() {
     const [loop, setLoop] = useState(false)
     const [inPlace, setInPlace] = useState(true)
     const [fps, setFps] = useState(30)
+    const [style, setStyle] = useState("auto")
     const [submitting, setSubmitting] = useState(false)
     const [formError, setFormError] = useState("")
 
@@ -294,7 +300,8 @@ export default function DashboardClient() {
                 characterId: selectedRig.id,
                 loop,
                 inPlace,
-                fps
+                fps,
+                style
             })
 
             setCredits((current) => current - promptCost)
@@ -552,6 +559,8 @@ export default function DashboardClient() {
                     options={frameRates.map((rate) => ({ value: rate, label: `${rate} fps` }))}
                     onChange={setFps}
                 />
+
+                <Dropdown label="Style" value={style} options={styles} onChange={setStyle} />
 
                 {formError && (
                     <p role="alert" className="error">
