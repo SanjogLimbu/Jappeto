@@ -29,6 +29,5 @@ export const generationSchema = z.object({
     characterId: z.string().min(1),
     loop: z.boolean().default(false),
     inPlace: z.boolean().default(true),
-    style: z.enum(["auto", "mocap", "keyframed"]).default("auto"),
     fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).default(30)
 })
